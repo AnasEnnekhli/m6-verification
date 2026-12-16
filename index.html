@@ -10202,15 +10202,16 @@ function signatureValide(c){
   try{ const msg=new TextEncoder().encode(["M6v2"].concat(CH.map(k=>String(c[k]).trim())).join("|"));
        const sig=unb64u(c.sig); return sig.length===64 && nacl.sign.detached.verify(msg,sig,PUBKEY); }catch(e){return false;}
 }
-const LIB={recu:"N° du reçu",apt:"Appartement",montant:"Montant",periode:"Période (mois)",ref:"Réf. chèque / virement",paye:"Payé le",emis:"Reçu émis le"};
+const LIB={code:"Code du reçu",recu:"N° du reçu",apt:"Appartement",montant:"Montant",periode:"Période (mois)",ref:"Réf. chèque / virement",paye:"Payé le",emis:"Reçu émis le"};
 function afficher(t){
   stopCam();
   const box=$("result"), v=$("verdict"), tb=$("details"), note=$("note"); box.style.display="block"; $("scanCard").style.display="none"; tb.innerHTML="";
   let c; try{c=lire(t);}catch(e){v.className="verdict ko"; v.textContent="❌ QR code non reconnu"; note.textContent="Ce QR code n'est pas celui d'un reçu de la copropriété M6 – Imm. 3."; window.scrollTo(0,0); return;}
   const ok=signatureValide(c);
   v.className="verdict "+(ok?"ok":"ko"); v.textContent=ok?"✅ REÇU AUTHENTIQUE":"❌ REÇU FALSIFIÉ";
+  c.code=c.sig.slice(0,10);
   for(const k in LIB){const tr=tb.insertRow(); tr.insertCell().textContent=LIB[k]; tr.insertCell().textContent=(k==="montant"?c[k]+" DH":c[k])||"—";}
-  note.innerHTML=ok?"Reçu émis et signé par le bureau syndical. <b>Vérifiez que le n°, l'appartement et le montant ci-dessus sont identiques à ceux imprimés sur le reçu.</b>"
+  note.innerHTML=ok?"Reçu émis et signé par le bureau syndical. <b>Vérifiez que le code, le n°, l'appartement et le montant ci-dessus sont identiques à ceux imprimés sur le reçu.</b>"
                   :"La signature ne correspond pas : ce reçu a été modifié ou n'a pas été émis par le bureau syndical. Contactez le bureau.";
   if(navigator.vibrate) navigator.vibrate(ok?80:[60,60,60]);
   window.scrollTo(0,0);
