@@ -10192,8 +10192,14 @@ const $=id=>document.getElementById(id);
 const unb64u=s=>{s=s.replace(/-/g,"+").replace(/_/g,"/"); while(s.length%4) s+="="; const b=atob(s); return Uint8Array.from(b,c=>c.charCodeAt(0));};
 const PUBKEY=unb64u(PUB);
 const CH=["recu","apt","montant","periode","ref","paye","emis"];
+function lireLien(t){
+  const p=t.slice(t.indexOf("#")+1).split("~").map(decodeURIComponent);
+  if(p.length!==CH.length+2||p[0]!=="1") throw new Error("lien");
+  const c={}; CH.forEach((k,i)=>c[k]=p[i+1]); c.sig=p[p.length-1]; return c;
+}
 function lire(t){
-  t=t.replace(/\r/g,"");
+  t=t.replace(/\r/g,"").trim();
+  if(t.indexOf("#1~")>=0) return lireLien(t);
   const pat={recu:/Recu\s+(\S+)/,apt:/Apt:\s*(.+)/,montant:/Montant:\s*([\d.,]+)/,periode:/Periode:\s*(.+)/,ref:/Ref:\s*(.+)/,paye:/Paye le:\s*(.+)/,emis:/Emis le:\s*(.+)/,sig:/Sig:\s*([A-Za-z0-9_-]+)/};
   const c={}; for(const k in pat){const m=t.match(pat[k]); if(!m) throw new Error(k); c[k]=m[1].trim();}
   if(c.ref==="-") c.ref=""; return c;
@@ -10202,7 +10208,7 @@ function signatureValide(c){
   try{ const msg=new TextEncoder().encode(["M6v2"].concat(CH.map(k=>String(c[k]).trim())).join("|"));
        const sig=unb64u(c.sig); return sig.length===64 && nacl.sign.detached.verify(msg,sig,PUBKEY); }catch(e){return false;}
 }
-const LIB={code:"Code du reçu",recu:"N° du reçu",apt:"Appartement",montant:"Montant",periode:"Période (mois)",ref:"Réf. chèque / virement",paye:"Payé le",emis:"Reçu émis le"};
+const LIB={code:"Code du reçu",recu:"N° du reçu",apt:"Appartement",montant:"Montant",periode:"Période",ref:"Réf. chèque / virement",paye:"Payé le",emis:"Reçu émis le"};
 function afficher(t){
   stopCam();
   const box=$("result"), v=$("verdict"), tb=$("details"), note=$("note"); box.style.display="block"; $("scanCard").style.display="none"; tb.innerHTML="";
@@ -10234,7 +10240,7 @@ async function startCam(){
 function camOff(m){ $("camoffMsg").textContent=m; $("camoff").style.display="flex"; $("frame").style.display="none"; $("status").textContent=""; }
 const cv=document.createElement("canvas"), cx=cv.getContext("2d",{willReadFrequently:true});
 let busy=false, alt=0;
-function trouve(t){ if(t && /Recu\s/.test(t)){ afficher(t); return true;} return false; }
+function trouve(t){ if(t && (/Recu\s/.test(t)||t.indexOf("#1~")>=0)){ afficher(t); return true;} return false; }
 async function boucle(){
   if(!scanning) return;
   const v=$("video");
@@ -10256,7 +10262,7 @@ async function boucle(){
   }
   requestAnimationFrame(boucle);
 }
-$("retry").onclick=startCam; $("again").onclick=()=>{ window.scrollTo({top:0,behavior:"smooth"}); startCam(); };
+$("retry").onclick=startCam; $("again").onclick=()=>{ if(location.hash) history.replaceState(null,"",location.pathname); window.scrollTo({top:0,behavior:"smooth"}); startCam(); };
 document.addEventListener("visibilitychange",()=>{ if(document.hidden) stopCam(); else if($("result").style.display!=="block") startCam(); });
 // ---------- image / texte
 function lireImage(f){
@@ -10276,7 +10282,9 @@ function lireImage(f){
 $("photo").onchange=e=>{const f=e.target.files[0]; if(f) lireImage(f);};
 $("img").onchange=e=>{const f=e.target.files[0]; if(f) lireImage(f);};
 $("go").onclick=()=>{const t=$("txt").value.trim(); if(t) afficher(t);};
-startCam();
+function depuisLien(){ if(location.hash.startsWith("#1~")){ afficher(location.href); return true; } return false; }
+window.addEventListener("hashchange",depuisLien);
+if(!depuisLien()) startCam();
 </script>
 </body>
 </html>
